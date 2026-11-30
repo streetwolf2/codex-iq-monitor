@@ -5,7 +5,7 @@
 ## 开发环境
 
 - Node.js 24
-- pnpm 9（`corepack enable` 或 `npm i -g pnpm@9`）
+- pnpm 10（`corepack enable` 或 `npm i -g pnpm@10`）
 - Windows 10/11（打包与桌面窗口验证以 Windows 为主）
 
 ```powershell
