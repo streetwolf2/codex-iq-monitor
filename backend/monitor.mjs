@@ -93,6 +93,12 @@ export class Monitor extends EventEmitter {
     this.accounts = this.accounts.map(a => a.id === id ? { ...a, ...this.quotas.get(scope) } : a);
     this.broadcast();
   }
+  clearQuotaError(id) {
+    if (typeof id !== 'string' || !id) return;
+    for (const [scope, value] of this.quotas) if (scope.includes(id)) this.quotas.set(scope, { ...value, quotaError: null });
+    this.accounts = this.accounts.map(account => account.id === id ? { ...account, quotaError: null } : account);
+    this.broadcast();
+  }
   withBalances(accounts, root) {
     return accounts.map(account => {
       if (account.kind !== 'API Key') return { ...account, ...this.quotas.get(JSON.stringify([root, account.id])) };
@@ -277,15 +283,27 @@ export class Monitor extends EventEmitter {
     run.trigger=this.statuses[id]?.trigger || 'manual';
     this.statuses[id] = { ...this.statuses[id], accountId: id, phase: 'running', error: null, runId: run.id, startedAt, scheduledAt: null };
     this.store.saveStatus(this.statuses[id]); this.broadcast();
+    let quotaUnavailable = false;
     try {
       for (const question of questions) {
         if (controller.signal.aborted) throw new Error('cancelled');
         // Re-read each time. No credential is cached, migrated, refreshed or persisted.
         const credentials = await this.read(sourceDir, id);
-        if (account?.kind === 'OAuth') {
-          const quota = await this.queryQuota(credentials, sourceDir, controller.signal);
-          this.applyQuota(id, sourceDir, quota, epoch);
-          if (quotaBlocked({ ...account, ...quota })) { run.errorCode = 'quota_exhausted'; throw new Error('额度已耗尽，已跳过检测'); }
+        if (account?.kind === 'OAuth' && !quotaUnavailable) {
+          let quota = null;
+          try { quota = await this.queryQuota(credentials, sourceDir, controller.signal); }
+          catch (error) {
+            // A 401 from the quota endpoint can mean the subscription/usage API is
+            // unavailable while the account's Codex requests still work. Do not
+            // treat that as lost authorization or block the actual detection.
+            if (!/HTTP\s*401/i.test(String(error.message))) throw error;
+            quotaUnavailable = true;
+            this.applyQuota(id, sourceDir, { quotaError: error.message }, epoch);
+          }
+          if (quota) {
+            this.applyQuota(id, sourceDir, quota, epoch);
+            if (quotaBlocked({ ...account, ...quota })) { run.errorCode = 'quota_exhausted'; throw new Error('额度已耗尽，已跳过检测'); }
+          }
         }
         const prepared = preparePrompt(question.prompt, config.antiMatch);
         const result = { ...question, ...prepared, reply: '', matched: null };

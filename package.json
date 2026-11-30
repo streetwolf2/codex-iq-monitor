@@ -1,6 +1,6 @@
 {
   "name": "codex-iq-monitor",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "private": true,
   "author": "Codex 智测 contributors; adapted from Cockpit Tools by jlcodes",
   "description": "只读 Cockpit 账号的独立 Codex 智商检测程序",

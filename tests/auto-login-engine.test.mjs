@@ -161,8 +161,8 @@ test('AutoLoginManager notifies on a banned re-authorization', async () => {
   assert.equal(store.rows.get('ban@example.com').enabled, false);
 });
 
-test('AutoLoginManager scans expired accounts and honors cooldown and disabled rows', () => {
-  const store = fakeStore([cred('expired@example.com'), cred('cool@example.com')]);
+test('AutoLoginManager scans expired accounts and honors cooldown, grace and disabled rows', () => {
+  const store = fakeStore([cred('expired@example.com'), cred('cool@example.com'), cred('recent@example.com'), cred('quota@example.com')]);
   const manager = new AutoLoginManager({
     store, monitor: { refreshAccounts: async () => {}, notifyReauthFailure: () => {} },
     settings: { concurrency: 1, autoReauth: true, cooldownMinutes: 30, retryLimit: 5 }, saveSettings: () => {},
@@ -180,6 +180,11 @@ test('AutoLoginManager scans expired accounts and honors cooldown and disabled r
   store.rows.get('cool@example.com').enabled = false;
   assert.equal(manager.scan([{ ...expired, email: 'cool@example.com' }]), 0);
   assert.equal(manager.scan([{ ...expired, available: true }]), 0);
+  // A quota endpoint 401 or an unconfirmed subscription expiry is not lost authorization.
+  assert.equal(manager.scan([{ email: 'quota@example.com', available: true, quotaError: '额度查询失败（HTTP 401）' }]), 0);
+  // Do not reauth again shortly after a successful login, even if the snapshot is stale.
+  store.rows.get('recent@example.com').lastLoginAt = Date.now();
+  assert.equal(manager.scan([{ ...expired, email: 'recent@example.com' }]), 0);
 });
 
 test('validateLoginSettings bounds concurrency and cooldown', () => {

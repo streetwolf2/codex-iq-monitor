@@ -543,6 +543,19 @@ test('failed randomized requests retain their nonce in history but do not mark a
   await monitor.shutdown();
 });
 
+test('quota endpoint 401 does not block detection or mark authorization lost', async () => {
+  const monitor = await mockMonitor({ config: { enabled: true, accountIds: ['one'] }, dependencies: {
+    listAccounts: async () => ({ sourceDir: 'fixture-root', accounts: [{ id: 'one', name: 'One', kind: 'OAuth', available: true }], sourceError: null }),
+    queryQuota: async () => { throw new Error('额度查询失败（HTTP 401）'); },
+    detectQuestion: async () => ({ reply: '2' }),
+  } });
+  await monitor.runNow(['one']); await idle(monitor);
+  assert.equal(monitor.statuses.one.error, null);
+  assert.equal(monitor.statuses.one.verdict, 'normal');
+  assert.match(monitor.accounts[0].quotaError || '', /HTTP 401/);
+  await monitor.shutdown();
+});
+
 test('reauth failure notifications honor the toggle and carry the account state', async () => {
   const settings = { ...configuredMail(), onReauthFailed: true };
   const sent = [];

@@ -7,6 +7,7 @@ import { OAuthBroker, exchangeCode } from '../backend/oauth-self.mjs';
 
 const DEFAULT_SETTINGS = { autoReauth: true, concurrency: 2, cooldownMinutes: 30, retryLimit: 5 };
 const PENDING_TIMEOUT_MS = 10 * 60 * 1000;
+const SUCCESS_GRACE_MS = 60 * 60 * 1000;
 
 export function validateLoginSettings(input = {}) {
   const value = { ...DEFAULT_SETTINGS, ...input };
@@ -93,14 +94,19 @@ export class AutoLoginManager {
     for (const account of accounts) {
       if (!account) continue;
       const unavailable = String(account.unavailable || '');
-      const quotaError = String(account.quotaError || '');
-      const authLost = (account.available === false && /授权|凭据|过期|token|登录/i.test(unavailable)) ||
-        /HTTP\s*401|invalid_grant|invalid_token|token.*(expired|refresh)|授权已过期|重新登录/i.test(quotaError);
+      // Only a real authorization loss may trigger auto reauth. A quota endpoint
+      // 401 or an unconfirmed subscription expiry does not mean the account is
+      // unusable, and must never cause a reauth loop.
+      const authLost = account.available === false && /授权|凭据|过期|token|登录/i.test(unavailable);
       if (!authLost) continue;
       const row = stored.get(String(account.email || '').toLowerCase());
       if (!row || !row.enabled) continue;
       if (row.failCount >= this.settings.retryLimit) continue;
       if (row.nextAttemptAt && row.nextAttemptAt > now) continue;
+      // Even if a stale account snapshot still says "expired", do not reauth
+      // again shortly after a successful login.
+      const grace = Math.max(SUCCESS_GRACE_MS, this.settings.cooldownMinutes * 60000);
+      if (row.lastLoginAt && now - row.lastLoginAt < grace) continue;
       if (this.hasActive(row.email)) continue;
       try {
         if (this.enqueue({ email: row.email, credential: this.store.get(row.email), reason: 'reauth' })) queued++;
@@ -175,6 +181,7 @@ export class AutoLoginManager {
       this.phase(job, 'import', '正在写入 Cockpit');
       const account = await cockpit.addAccountWithToken(tokens);
       this.store.recordSuccess(job.email, account.id, this.now());
+      try { this.monitor.clearQuotaError?.(account.id); } catch { /* stale display only */ }
       job.account = publicAccount(account); job.status = 'success'; job.phase = 'done'; job.message = `已导入 Cockpit：${account.email || job.email}`; job.finishedAt = this.now();
       this.monitor.refreshAccounts().catch(() => {});
     } catch (error) {
