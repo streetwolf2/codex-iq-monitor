@@ -1,6 +1,6 @@
 # 来源说明
 
-本程序参考并适配工作区中的 Cockpit Tools 1.3.68 Codex 模块。原项目作者：jlcodes；项目：https://github.com/jlcodes99/cockpit-tools。
+本程序参考并适配 Cockpit Tools 1.3.68 Codex 模块；自动登录的 OAuth 链接格式与账号导入命令接口参考 Cockpit Tools v1.5.5。原项目作者：jlcodes；项目：https://github.com/jlcodes99/cockpit-tools。
 
 适配来源：
 
@@ -10,8 +10,9 @@
 - `src-tauri/src/modules/codex_pelican_transport.rs`：定向模型请求、完整 SSE 回复判定与错误处理。
 - `src-tauri/src/modules/codex_agent_identity.rs`：现有 Agent Identity 凭据的断言签名与临时 task 格式。
 - `src-tauri/src/models/codex.rs`：Codex 账号、额度及模型映射字段。
+- Cockpit Tools v1.5.5 的 Codex OAuth 授权链接参数与 `add_codex_account_with_token` 命令接口：自动登录的链接格式、令牌导入行为参考其实现；本程序用 Node/Electron 重新实现登录自动化、回调服务、并发队列和退避逻辑。
 
-独立程序重新实现了只读适配层、检测调度、检测结果数据库和简单界面。没有引入账号新增、删除、切换、Token 刷新、凭据回写、Go sidecar 或其他平台板块。
+检测流程仍是只读适配层；没有引入账号切换、Token 直接刷新、凭据文件回写或 Go sidecar。可选的自动登录由本程序完成无痕浏览器和 OAuth 回调，再通过 Cockpit 的 `add_codex_account_with_token` 命令写入新账号与令牌，不直接改写 Cockpit 账号文件。
 
 原项目及本衍生程序采用 CC BY-NC-SA 4.0；保留原作者署名，适用非商业和相同方式共享条件。Electron、React、Vite 及其他第三方依赖分别遵循其自身许可证。
 
