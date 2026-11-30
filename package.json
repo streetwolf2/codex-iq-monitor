@@ -1,0 +1,72 @@
+{
+  "name": "codex-iq-monitor",
+  "version": "0.6.0",
+  "private": true,
+  "author": "Codex 智测 contributors; adapted from Cockpit Tools by jlcodes",
+  "description": "只读 Cockpit 账号的独立 Codex 智商检测程序",
+  "type": "module",
+  "main": "electron/main.mjs",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "start": "electron .",
+    "build": "tsc --noEmit && vite build",
+    "test": "node --test tests/*.test.mjs",
+    "package": "pnpm run build && electron-builder --win portable --x64",
+    "package:installer": "pnpm run build && electron-builder --win nsis --x64",
+    "preview": "vite --host 127.0.0.1 --port 1530",
+    "verify:ui": "node scripts/ui-fixture-server.mjs"
+  },
+  "dependencies": {
+    "https-proxy-agent": "^7.0.6",
+    "libsodium-wrappers": "0.7.15",
+    "lucide-react": "^0.468.0",
+    "node-fetch": "^3.3.2",
+    "nodemailer": "7.0.13",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "socks-proxy-agent": "^8.0.5"
+  },
+  "devDependencies": {
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "@vitejs/plugin-react": "^4.6.0",
+    "electron": "^42.4.0",
+    "electron-builder": "^26.0.12",
+    "typescript": "~5.8.3",
+    "vite": "^7.0.4"
+  },
+  "build": {
+    "appId": "local.codex.iq.monitor",
+    "productName": "Codex 智测",
+    "asar": true,
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "backend/**/*",
+      "package.json",
+      "LICENSE",
+      "NOTICE.md"
+    ],
+    "win": {
+      "target": "portable",
+      "signAndEditExecutable": false
+    },
+    "portable": {
+      "artifactName": "Codex-IQ-Monitor-${version}-portable.exe"
+    },
+    "nsis": {
+      "artifactName": "Codex-IQ-Monitor-${version}-setup.exe",
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "Codex 智测",
+      "deleteAppDataOnUninstall": false,
+      "runAfterFinish": false
+    }
+  }
+}

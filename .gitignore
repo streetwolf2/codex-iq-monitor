@@ -1,0 +1,15 @@
+node_modules/
+node_modules-*/
+dist/
+release/
+.dev-data/
+.verification/
+.recon/
+*.log
+self-check.log
+net-probe.log
+concurrent-*.log
+auto-login-result*
+*.tsbuildinfo
+.DS_Store
+Thumbs.db
